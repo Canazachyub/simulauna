@@ -32,6 +32,9 @@ const SECRET_TOKEN = (function () {
 })();
 const ALLOWED_ORIGINS = [
   'https://simulacros.sinapsispreu.com',
+  'https://sinapsispreu.com',
+  'https://www.sinapsispreu.com',
+  'http://localhost:5180',
   'https://canazachyub.github.io',
   'http://localhost:5173',
   'http://localhost:5174',
@@ -624,5 +627,9 @@ const ROUTES = {
   getCiclos: { handler: handleGetCiclos_, required: ['universidad'], method: 'GET' },
   getAula: { handler: handleGetAula_, required: ['universidad', 'dni', 'email'], method: 'GET' },
   getMisPagos: { handler: handleGetMisPagos_, required: ['universidad', 'dni', 'cicloId'], method: 'GET' },
-  inscribirCiclo: { handler: handleInscribirCiclo_, required: ['universidad', 'dni', 'email', 'cicloId'], method: 'POST' }
+  inscribirCiclo: { handler: handleInscribirCiclo_, required: ['universidad', 'dni', 'email', 'cicloId'], method: 'POST' },
+
+  // ---- Tienda de sinapsispreu.com (pedidos.gs) ----
+  getCatalogo: { handler: handleGetCatalogo_, required: [], method: 'GET' },
+  crearPedido: { handler: handleCrearPedido_, required: ['nombre', 'celular', 'items'], method: 'POST' }
 };

@@ -6,7 +6,7 @@
  */
 
 /** Número de WhatsApp de soporte/contacto (formato E.164 sin '+', el que espera wa.me). */
-export const WHATSAPP_NUMBER = '51900266810';
+export const WHATSAPP_NUMBER = '51989855026';
 
 /** WhatsApp de INSCRIPCIONES (alumnos nuevos que quieren acceso completo). */
 export const WHATSAPP_INSCRIPCION = '51989855026';

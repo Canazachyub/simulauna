@@ -53,9 +53,19 @@
     <button class="tab" data-t="activos">Con acceso</button>
     <button class="tab" data-t="vencen">Por vencer</button>
     <button class="tab" data-t="recientes">Registrados recientes</button>
+    <button class="tab" data-t="pedidos">Pedidos de la tienda <span id="nPend" class="pill warn" style="display:none"></span></button>
   </div>
 
-  <div class="grid">
+  <section class="card" id="vPedidos" style="display:none">
+    <div class="chips" id="fPed">
+      <span class="chip on" data-fped="pendiente">Pendientes</span><span class="chip" data-fped="pagado">Pagados</span>
+      <span class="chip" data-fped="entregado">Entregados</span><span class="chip" data-fped="anulado">Anulados</span><span class="chip" data-fped="todos">Todos</span>
+    </div>
+    <div class="mut" id="resPed" style="margin:6px 0 10px"></div>
+    <div id="listaPed"><div class="vacio">Cargando…</div></div>
+  </section>
+
+  <div class="grid" id="vAlumnos">
     <section class="card">
       <div id="vBuscar">
         <div class="row" style="margin-bottom:10px">
@@ -89,6 +99,7 @@ async function iniciar() {
   INFO = await run('adminInfo');
   await cargarListas();
   buscar();
+  run('adminPedidos', 'pendiente').then((r) => { const np = $('#nPend'); np.textContent = r.resumen.pendiente; np.style.display = r.resumen.pendiente ? '' : 'none'; }).catch(() => {});
 }
 async function cargarListas() {
   LISTAS = await run('adminListas');
@@ -112,8 +123,33 @@ async function buscar() {
   const r = await run('adminBuscar', $('#q').value);
   $('#lista').innerHTML = tablaUsuarios(r);
 }
+let FPED = 'pendiente';
+async function cargarPedidos() {
+  $('#listaPed').innerHTML = '<div class="vacio">Cargando pedidos…</div>';
+  pintarPedidos(await run('adminPedidos', FPED));
+}
+function pintarPedidos(r) {
+  const s = r.resumen;
+  $('#resPed').textContent = `${s.pendiente} pendiente(s) · ${s.pagado} pagado(s) · ${s.entregado} entregado(s) · Ventas cobradas: S/ ${s.ventas.toFixed(2)}`;
+  const np = $('#nPend'); np.textContent = s.pendiente; np.style.display = s.pendiente ? '' : 'none';
+  if (!r.pedidos.length) { $('#listaPed').innerHTML = '<div class="vacio">No hay pedidos en este estado.</div>'; return; }
+  const sig = { pendiente: ['pagado', 'anulado'], pagado: ['entregado', 'anulado'], entregado: [], anulado: ['pendiente'] };
+  const nom = { pagado: '✔ Pagado', entregado: '📦 Entregado', anulado: 'Anular', pendiente: 'Reabrir' };
+  $('#listaPed').innerHTML = '<table><tr><th>Pedido</th><th>Cliente</th><th>Detalle</th><th>Total</th><th>Estado</th></tr>' + r.pedidos.map((p) => {
+    const wa = 'https://wa.me/51' + p.celular.replace(/\D/g, '') + '?text=' + encodeURIComponent(`Hola ${p.nombre.split(' ')[0]}, te escribimos de Sinapsis Preu por tu pedido ${p.pedido} (S/ ${p.total.toFixed(2)}).`);
+    return `<tr><td><b>${esc(p.pedido)}</b><div class="mut">${esc(p.fecha)}</div></td>
+      <td>${esc(p.nombre)}<div class="mut"><a href="${wa}" target="_blank" rel="noopener">WhatsApp ${esc(p.celular)}</a>${p.dni ? ' · DNI ' + esc(p.dni) : ''}</div></td>
+      <td style="white-space:pre-line;font-size:12px">${esc(p.detalle)}${p.nota ? `<div class="mut">Nota: ${esc(p.nota)}</div>` : ''}</td>
+      <td><b>S/ ${p.total.toFixed(2)}</b><div class="mut">${esc(p.pago)}</div></td>
+      <td><span class="pill ${p.estado === 'pendiente' ? 'warn' : p.estado === 'anulado' ? 'bad' : 'ok'}">${esc(p.estado)}</span>
+        <div style="margin-top:4px">${sig[p.estado].map((e) => `<button class="mini ${e === 'anulado' ? 'danger' : ''}" data-ped="${esc(p.pedido)}" data-est="${e}">${nom[e]}</button>`).join(' ')}</div></td></tr>`;
+  }).join('') + '</table>';
+}
 function pintarTab() {
   document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('on', b.dataset.t === TAB));
+  $('#vPedidos').style.display = TAB === 'pedidos' ? '' : 'none';
+  $('#vAlumnos').style.display = TAB === 'pedidos' ? 'none' : '';
+  if (TAB === 'pedidos') return cargarPedidos();
   $('#vBuscar').style.display = TAB === 'buscar' ? '' : 'none';
   if (TAB === 'buscar') return buscar();
   if (TAB === 'activos') $('#lista').innerHTML = tablaPermisos(LISTAS.activos);
@@ -160,7 +196,15 @@ function pintarFicha(d) {
 
 document.addEventListener('click', async (ev) => {
   const t = ev.target;
-  if (t.classList.contains('tab')) { TAB = t.dataset.t; pintarTab(); return; }
+  const tb = t.closest('.tab'); if (tb) { TAB = tb.dataset.t; pintarTab(); return; }
+  if (t.dataset.fped) { FPED = t.dataset.fped; document.querySelectorAll('[data-fped]').forEach((c) => c.classList.toggle('on', c.dataset.fped === FPED)); cargarPedidos(); return; }
+  if (t.dataset.ped) {
+    if (t.dataset.est === 'anulado' && t.dataset.armado !== '1') {
+      t.dataset.armado = '1'; t.textContent = '¿Seguro? Toca otra vez';
+      setTimeout(() => { if (t.isConnected) { t.dataset.armado = ''; t.textContent = 'Anular'; } }, 4000); return;
+    }
+    t.disabled = true; pintarPedidos(await run('adminPedidoEstado', { pedido: t.dataset.ped, estado: t.dataset.est, filtro: FPED })); toast('Pedido actualizado'); return;
+  }
   const tr = t.closest('tr.click'); if (tr) { abrir(tr.dataset.dni); return; }
   if (t.dataset.plan) {
     PLAN = PLAN === t.dataset.plan ? null : t.dataset.plan;
